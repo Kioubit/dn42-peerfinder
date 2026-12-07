@@ -14,16 +14,16 @@
     "@fortawesome/fontawesome-svg-core": "7.3.1",
     "@fortawesome/free-solid-svg-icons": "7.3.1",
     "@fortawesome/vue-fontawesome": "3.3.3",
-    "bootstrap": "5.3.8",
+    "bootstrap": "5.3.9",
     "country-flag-icons": "1.6.20",
-    "ol": "10.10.0",
-    "vue": "3.5.41"
+    "ol": "10.11.0",
+    "vue": "3.5.47"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "6.0.8",
-    "vite": "8.2.2",
+    "@vitejs/plugin-vue": "6.1.1",
+    "vite": "8.4.1",
     "typescript": "6.0.3",
-    "vue-tsc": "3.3.11",
+    "vue-tsc": "3.4.1",
     "@vue/tsconfig": "0.9.1"
   }
 }

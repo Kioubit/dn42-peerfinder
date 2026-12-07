@@ -51,7 +51,6 @@ func (c *LoCodeBuilder) AddServersSingleNetwork(servers directoryTypes.YamlServe
 // Build returns the fully built, sorted GeoJSON FeatureCollection
 func (c *LoCodeBuilder) Build() []byte {
 	features := make([]mapFeature, 0, len(c.cityCounts)+len(c.countryCounts))
-	countryHasCities := make(map[string]bool)
 
 	// Append city Polygon features
 	for loCode, count := range c.cityCounts {
@@ -73,7 +72,6 @@ func (c *LoCodeBuilder) Build() []byte {
 				Count:       count,
 			},
 		})
-		countryHasCities[country] = true
 	}
 
 	// Append country Polygon features
@@ -89,7 +87,6 @@ func (c *LoCodeBuilder) Build() []byte {
 				Kind:        "country",
 				Country:     country,
 				CountryName: c.countryName(country),
-				HasCities:   new(countryHasCities[country]),
 				Count:       count,
 			},
 		})

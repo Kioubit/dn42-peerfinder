@@ -20,19 +20,19 @@ import {isMapData, type MapData} from "@/types/api/map.ts";
 
 const emit = defineEmits(['select-locode'])
 
-/* ── template refs ── */
+/* -- template refs -- */
 const mapEl = useTemplateRef<HTMLDivElement>("mapEl");
 const popupEl = useTemplateRef<HTMLDivElement>("popupEl");
 
 const error = ref<string|null>(null)
 
-/* ── reactive popup state ── */
+/* -- reactive popup state -- */
 interface PopupState {
   visible: boolean
   pinned: boolean
   kind: 'country' | 'city' | ''
   title: string
-  subtitle: string
+  subtitle: string | null
   count: number
   code: string
 }
@@ -42,7 +42,7 @@ const popup = reactive<PopupState>({
   pinned: false,
   kind: '',
   title: '',
-  subtitle: '',
+  subtitle: null,
   count: 0,
   code: ''
 })
@@ -51,9 +51,9 @@ let map: Map | null = null;
 let overlay: Overlay | null = null;
 let vectorSource: VectorSource<Feature<Geometry>> | null = null
 
-/* ── styling ── */
+/* -- styling -- */
 
-/* ── dynamic tier thresholds (computed from data) ── */
+/* -- dynamic tier thresholds (computed from data) -- */
 const tierThresholds = ref<[number,number,number]>([Infinity, Infinity, Infinity])
 
 function computeTierThresholds(features: Feature<Geometry>[]) {
@@ -160,9 +160,9 @@ function cityStyle(count: number): Style {
   })
 }
 
-function countryStyle(hasCities: boolean): Style {
-  const fill   = hasCities ? 'rgba(13,110,253,0.12)' : 'rgba(108,53,165,0.32)'
-  const stroke = hasCities ? '#0d6efd' : '#6c35a5'
+function countryStyle(): Style {
+  const fill   = 'rgba(13,110,253,0.12)';
+  const stroke = '#0d6efd';
   return new Style({
     fill: new Fill({ color: fill }),
     stroke: new Stroke({ color: stroke, width: 1.5 }),
@@ -195,7 +195,7 @@ const legendTiers = computed(() => {
       }))
 })
 
-/* ── popup helpers ── */
+/* -- popup helpers -- */
 function fillPopup(feature: Feature<Geometry>) {
   const kind = feature.get('kind');
   const count = feature.get('count') || 0;
@@ -204,7 +204,7 @@ function fillPopup(feature: Feature<Geometry>) {
     const countryName = feature.get('countryName') || feature.get('country') || '';
     popup.kind = 'country';
     popup.title = countryName;
-    popup.subtitle = feature.get('hasCities') ? 'has city servers' : 'country-level only';
+    popup.subtitle = null;
     popup.count = count;
     popup.code = feature.get('country') || '';
   } else {
@@ -236,7 +236,7 @@ function closePopup() {
   hidePopup();
 }
 
-/* ── data fetch ── */
+/* -- data fetch -- */
 const fetchMapData = async (): Promise<MapData | null>  => {
   try {
     const res = await fetch(`api/directory/map_data`);
@@ -255,7 +255,7 @@ const fetchMapData = async (): Promise<MapData | null>  => {
 const data = await fetchMapData();
 let rafId: number | null = null;
 
-/* ── lifecycle ── */
+/* -- lifecycle -- */
 onMounted(async () => {
   try {
     if (!data) {
@@ -277,7 +277,7 @@ onMounted(async () => {
     vectorSource.getFeatures().forEach((f) => {
       const kind = f.get('kind');
       const count = f.get('count') || 1;
-      f.setStyle(kind === 'country' ? countryStyle(f.get('hasCities')) : cityStyle(count));
+      f.setStyle(kind === 'country' ? countryStyle() : cityStyle(count));
     })
 
     if (!popupEl.value || !mapEl.value) {
@@ -422,13 +422,9 @@ onUnmounted(() => {
                 >
           show all
         </span>
-        <span class="d-flex align-items-center gap-1 small text-muted ms-2">
-          <span class="d-inline-block" :style="{ width: '14px', height: '12px', background: 'rgba(108,53,165,0.32)', border: '1.5px solid #6c35a5' }"></span>
-          country
-        </span>
         <span class="d-flex align-items-center gap-1 small text-muted">
           <span class="d-inline-block" :style="{ width: '14px', height: '12px', background: 'rgba(13,110,253,0.12)', border: '1.5px solid #0d6efd' }"></span>
-          + cities
+          has nodes
         </span>
       </div>
     </div>

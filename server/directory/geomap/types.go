@@ -52,6 +52,5 @@ type featureProperties struct {
 	Country     string `json:"country,omitempty"`
 	CountryName string `json:"countryName,omitempty"`
 	CityName    string `json:"cityName,omitempty"`
-	HasCities   *bool  `json:"hasCities,omitempty"` // pointer so *false is output explicitly as false
 	Count       int    `json:"count"`
 }
