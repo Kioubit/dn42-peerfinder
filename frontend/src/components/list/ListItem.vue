@@ -264,4 +264,7 @@ const matchesFilter = (server: Server) => {
   opacity: 0;
   transform: translateY(-10px);
 }
+
+/* override d-block on hidden */
+[hidden][hidden] { display: none !important; }
 </style>
