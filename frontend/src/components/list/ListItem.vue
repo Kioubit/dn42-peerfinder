@@ -94,67 +94,54 @@ const matchesFilter = (server: Server) => {
   <div class="card shadow-sm overflow-hidden hover-lift rounded-3 mb-2">
     <!-- Header Section -->
     <div class="card-body p-4">
-      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
-
-        <!-- Left -->
-        <div class="flex-grow-1">
-          <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-            <h5 class="card-title fw-bold mb-0 text-dark">{{ item.Name }}</h5>
-            <span class="badge bg-primary-subtle text-primary border border-primary rounded-pill px-2 py-1 fw-semibold">{{ item.Mnt }} / {{ item.asn }}</span>
-          </div>
-
-          <p class="text-muted mb-3 small text-break">
-            {{ item.Description }}
-          </p>
-          <p>
-            <span v-for="(tag, index) in item.Tags"
-                  :key="index"
-                  class="badge me-1 bg-secondary bg-opacity-10 text-secondary border border-secondary-subtle rounded-pill px-2 py-1 fw-normal small"
-            >{{tag}}</span>
-          </p>
-
-          <div class="d-flex gap-2 flex-wrap">
-            <a
-                v-if="item.URL"
-                :href="item.URL"
-                target="_blank"
-                class="btn btn-sm btn-outline-secondary text-decoration-none d-inline-flex align-items-center gap-1"
-            >
-              <FontAwesomeIcon :icon="faExternalLinkAlt" />
-              Website
-            </a>
-
-            <button
-                class="btn btn-sm d-inline-flex align-items-center gap-1 btn-outline-secondary"
-                @click="copyText(networkLink, $event, 'btn-success', 'btn-outline-secondary')"
-                :title="networkLink"
-            >
-              <FontAwesomeIcon :icon="faLink" data-copy-toggle />
-              <FontAwesomeIcon :icon="faCheck" data-copy-toggle hidden />
-              <span data-copy-toggle>Copy Link</span>
-              <span data-copy-toggle hidden>Copied</span>
-            </button>
-
-            <button
-                v-if="(!serversError || hasServers) && !props.autoExpand"
-                @click="toggleServers"
-                class="btn btn-sm d-inline-flex align-items-center gap-2 fw-semibold transition-all"
-                :class="showServers ? 'btn-dark' : 'btn-outline-dark'"
-            >
-              <FontAwesomeIcon :icon="faServer" />
-              <span v-if="!showServers">View {{ serverCount }} Server{{ serverCount > 1 ? 's' : '' }}</span>
-              <span v-else>Hide Servers</span>
-            </button>
-          </div>
+      <!-- Title row -->
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <!-- Group: title + asn badge -->
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <h5 class="card-title fw-bold mb-0 text-dark">{{ item.Name }}</h5>
+          <span class="badge bg-primary-subtle text-primary border border-primary rounded-pill px-2 py-1 fw-semibold">{{
+              item.Mnt
+            }} / {{ item.asn }}</span>
         </div>
 
-        <!-- Right -->
-        <div class="d-flex align-items-center bg-light rounded-3 px-3 py-2 border">
-          <div class="text-center">
-            <small class="text-muted d-block text-uppercase" style="font-size: 0.65rem; letter-spacing: 1px;">Servers</small>
-            <span class="h5 fw-bold mb-0 text-primary">{{ serverCount }}</span>
-          </div>
+        <!-- Count: right on the same line. left-aligned once wrapped -->
+        <div class="d-inline-flex align-items-center gap-2 bg-light rounded-3 px-3 py-1 border flex-shrink-0">
+          <small class="text-muted text-uppercase" style="font-size: 0.65rem; letter-spacing: 1px;">Servers</small>
+          <span class="h6 fw-bold mb-0 text-primary">{{ serverCount }}</span>
         </div>
+      </div>
+
+      <p class="text-muted mb-3 small text-break">
+        {{ item.Description }}
+      </p>
+      <p>
+        <span v-for="(tag, index) in item.Tags"
+              :key="index"
+              class="badge me-1 bg-secondary bg-opacity-10 text-secondary border border-secondary-subtle rounded-pill px-2 py-1 fw-normal small"
+        >{{ tag }}</span>
+      </p>
+
+      <div class="d-flex gap-2 flex-wrap">
+        <a
+            v-if="item.URL"
+            :href="item.URL"
+            target="_blank"
+            class="btn btn-sm btn-outline-secondary text-decoration-none d-inline-flex align-items-center gap-1"
+        >
+          <FontAwesomeIcon :icon="faExternalLinkAlt"/>
+          Website
+        </a>
+
+        <button
+            v-if="(!serversError || hasServers) && !props.autoExpand"
+            @click="toggleServers"
+            class="btn btn-sm d-inline-flex align-items-center gap-2 fw-semibold transition-all"
+            :class="showServers ? 'btn-dark' : 'btn-outline-dark'"
+        >
+          <FontAwesomeIcon :icon="faServer"/>
+          <span v-if="!showServers">View {{ serverCount }} Server{{ serverCount > 1 ? 's' : '' }}</span>
+          <span v-else>Hide Servers</span>
+        </button>
       </div>
     </div>
 
@@ -163,8 +150,20 @@ const matchesFilter = (server: Server) => {
       <div v-if="showServers" class="bg-light border-top">
         <div class="p-3 bg-white">
           <div class="d-flex align-items-center mb-3">
-            <FontAwesomeIcon :icon="faServer" class="text-muted me-2" />
+            <FontAwesomeIcon :icon="faServer" class="text-muted me-2"/>
             <span class="fw-bold text-secondary">Server List</span>
+
+            <button
+                class="btn btn-sm btn-link text-muted text-decoration-none d-inline-flex align-items-center gap-1 px-1 ms-auto"
+                @click="copyText(networkLink, $event, 'text-success', 'text-muted')"
+                :title="networkLink"
+                aria-label="Copy link to this network"
+            >
+              <FontAwesomeIcon :icon="faLink" data-copy-toggle class="d-none d-md-block" />
+              <FontAwesomeIcon :icon="faCheck" data-copy-toggle hidden />
+              <span data-copy-toggle>Copy Link</span>
+              <span data-copy-toggle hidden>Copied</span>
+            </button>
           </div>
 
           <div v-if="serversLoading" class="text-center text-muted py-3">
@@ -228,8 +227,8 @@ const matchesFilter = (server: Server) => {
                       class="btn btn-sm d-inline-flex align-items-center gap-1 btn-outline-secondary"
                       @click="copyText(server.Address, $event, 'btn-success', 'btn-outline-secondary')"
                   >
-                    <FontAwesomeIcon :icon="faCopy" data-copy-toggle />
-                    <FontAwesomeIcon :icon="faCheck" data-copy-toggle hidden />
+                    <FontAwesomeIcon :icon="faCopy" data-copy-toggle/>
+                    <FontAwesomeIcon :icon="faCheck" data-copy-toggle hidden/>
                     <span data-copy-toggle>Copy</span>
                     <span data-copy-toggle hidden>Copied</span>
                   </button>
