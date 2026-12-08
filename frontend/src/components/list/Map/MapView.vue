@@ -16,6 +16,7 @@ import {Feature} from "ol";
 import type {Coordinate} from "ol/coordinate";
 import {Point} from "ol/geom";
 import type {Pixel} from "ol/pixel";
+import {FullScreen} from 'ol/control'
 import {isMapData, type MapData} from "@/types/api/map.ts";
 
 const emit = defineEmits(['select-locode'])
@@ -327,6 +328,7 @@ onMounted(async () => {
         ],
       }),
     })
+    map.addControl(new FullScreen())
 
     // hover
     let lastPixel: Pixel | null = null;
