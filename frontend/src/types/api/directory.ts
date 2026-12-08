@@ -12,6 +12,7 @@ export type Network = {
     URL: string;
     Tags: readonly Tag[] | null;
     Servers?: readonly Server[];
+    measurementAgents?: number;
 };
 
 export type ListResponseNetwork = Network & {
@@ -74,7 +75,8 @@ export function isNetwork(value: unknown): value is Network {
         isString(network.Description) &&
         isString(network.URL) &&
         isNullable(isArrayOf<Tag>(isTag))(network.Tags) &&
-        isServerList(network.Servers)
+        isServerList(network.Servers) &&
+        isOptional(isNumber)(network.measurementAgents)
     );
 }
 

@@ -6,7 +6,8 @@ import {
   faCopy,
   faCheck,
   faExternalLinkAlt,
-  faLink
+  faLink,
+  faSatelliteDish
 } from '@fortawesome/free-solid-svg-icons'
 import {isServerList, type ListResponseNetwork, type Server} from "@/types/api/directory.ts";
 import * as flagIconsRaw from 'country-flag-icons/string/3x2'
@@ -102,6 +103,14 @@ const matchesFilter = (server: Server) => {
           <span class="badge bg-primary-subtle text-primary border border-primary rounded-pill px-2 py-1 fw-semibold">{{
               item.Mnt
             }} / {{ item.asn }}</span>
+          <span
+              v-if="item.measurementAgents"
+              class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 fw-normal"
+              :title="`${item.measurementAgents} active latency measurement agent(s)`"
+          >
+            <FontAwesomeIcon :icon="faSatelliteDish" class="me-1"/>
+            Live Latency
+          </span>
         </div>
 
         <!-- Count: right on the same line. left-aligned once wrapped -->

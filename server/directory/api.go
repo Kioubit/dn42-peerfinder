@@ -32,8 +32,9 @@ type listResponse struct {
 
 type listResponseNetwork struct {
 	directoryTypes.YamlNetwork
-	ASN         string `json:"asn"`
-	ServerCount int    `json:"serverCount"`
+	ASN               string `json:"asn"`
+	ServerCount       int    `json:"serverCount"`
+	MeasurementAgents int    `json:"measurementAgents,omitempty"`
 }
 
 // GetListHandler serves a filtered, paginated slice of the network directory.
@@ -52,6 +53,7 @@ func (c *ListCache) GetListHandler(w http.ResponseWriter, r *http.Request) {
 	search := strings.ToLower(strings.TrimSpace(q.Get("q")))
 	country := strings.ToUpper(strings.TrimSpace(q.Get("country")))
 	city := strings.ToUpper(strings.TrimSpace(q.Get("city")))
+	contributorsOnly, _ := strconv.ParseBool(strings.TrimSpace(q.Get("contributors")))
 	var tags []string
 	if t := strings.TrimSpace(q.Get("tags")); t != "" {
 		tags = strings.Split(t, ",")
@@ -59,9 +61,15 @@ func (c *ListCache) GetListHandler(w http.ResponseWriter, r *http.Request) {
 
 	entries, _, dataETag := c.Get()
 
-	// Cache headers: the response is fully determined by the data version plus the
-	// query, so a matching If-None-Match lets us skip regenerating the body.
-	etag := makeListETag(dataETag, search, tags, country, page, pageSize)
+	// Contributor status is intentionally a separate, independently refreshed
+	// snapshot. It does not invalidate or rebuild the directory list cache.
+	var contributors map[string]int
+	var contributorVersion uint64
+	if c.measurement != nil {
+		contributors, contributorVersion = c.measurement.ActiveMeasurementASNs()
+	}
+
+	etag := makeListETag(dataETag, search, tags, country, page, pageSize, contributorsOnly, contributorVersion)
 	w.Header().Set("ETag", "W/"+etag)
 	w.Header().Set("Cache-Control", "public, max-age=43200, must-revalidate")
 	if match := r.Header.Get("If-None-Match"); strings.TrimPrefix(match, "W/") == etag {
@@ -73,6 +81,10 @@ func (c *ListCache) GetListHandler(w http.ResponseWriter, r *http.Request) {
 	matched := make([]int, 0, len(entries))
 	for i := range entries {
 		e := &entries[i]
+
+		if contributorsOnly && contributors[e.asn] == 0 {
+			continue
+		}
 
 		if search != "" {
 			contains := false
@@ -128,9 +140,10 @@ func (c *ListCache) GetListHandler(w http.ResponseWriter, r *http.Request) {
 	items := make([]listResponseNetwork, 0, end-start)
 	for _, idx := range matched[start:end] {
 		items = append(items, listResponseNetwork{
-			YamlNetwork: entries[idx].net,
-			ASN:         entries[idx].asn,
-			ServerCount: entries[idx].serverCount,
+			YamlNetwork:       entries[idx].net,
+			ASN:               entries[idx].asn,
+			ServerCount:       entries[idx].serverCount,
+			MeasurementAgents: contributors[entries[idx].asn],
 		})
 	}
 
@@ -175,7 +188,7 @@ func hasAllTags(itemTags directoryTypes.YamlTags, want []string) bool {
 // GetServersHandler: parse the ASN, load the network, set ETag/Cache-Control
 // headers, serve a 304 when the ETag matches and otherwise encode the
 // payload produced by payloadFn as JSON.
-func withNetworkETag(w http.ResponseWriter, r *http.Request, payloadFn func(nw *directoryTypes.YamlNetwork) any) {
+func withNetworkETag(w http.ResponseWriter, r *http.Request, etagSuffix string, payloadFn func(nw *directoryTypes.YamlNetwork) any) {
 	asn := r.PathValue("asn")
 	if asn == "" {
 		http.Error(w, "asn is required", http.StatusBadRequest)
@@ -188,7 +201,7 @@ func withNetworkETag(w http.ResponseWriter, r *http.Request, payloadFn func(nw *
 		return
 	}
 
-	etag := `"` + strconv.FormatInt(modTime.UnixNano(), 16) + `"`
+	etag := `"` + strconv.FormatInt(modTime.UnixNano(), 16) + etagSuffix + `"`
 	w.Header().Set("ETag", "W/"+etag)
 	w.Header().Set("Cache-Control", "public, max-age=900, must-revalidate")
 	if match := r.Header.Get("If-None-Match"); strings.TrimPrefix(match, "W/") == etag {
@@ -200,21 +213,33 @@ func withNetworkETag(w http.ResponseWriter, r *http.Request, payloadFn func(nw *
 	_ = json.NewEncoder(w).Encode(payloadFn(nw))
 }
 
-func GetASNHandler(w http.ResponseWriter, r *http.Request) {
-	withNetworkETag(w, r, func(nw *directoryTypes.YamlNetwork) any { return nw })
+func (c *ListCache) GetASNHandler(w http.ResponseWriter, r *http.Request) {
+	asn := r.PathValue("asn")
+	var contributors map[string]int
+	var contributorVersion uint64
+	if c.measurement != nil && asn != "" {
+		contributors, contributorVersion = c.measurement.ActiveMeasurementASNs()
+	}
+
+	withNetworkETag(w, r, fmt.Sprintf("-%x", contributorVersion), func(nw *directoryTypes.YamlNetwork) any {
+		return struct {
+			*directoryTypes.YamlNetwork
+			MeasurementAgents int `json:"measurementAgents,omitempty"`
+		}{nw, contributors[asn]}
+	})
 }
 
 func GetServersHandler(w http.ResponseWriter, r *http.Request) {
-	withNetworkETag(w, r, func(nw *directoryTypes.YamlNetwork) any { return nw.Servers })
+	withNetworkETag(w, r, "", func(nw *directoryTypes.YamlNetwork) any { return nw.Servers })
 }
 
-// makeListETag derives a compact ETag from the data version and the request
-// parameters that influence the response body.
-func makeListETag(dataETag, search string, tags []string, country string, page, pageSize int) string {
+// makeListETag derives a compact ETag from the data version, contributor
+// snapshot version, and the request parameters that influence the response body.
+func makeListETag(dataETag, search string, tags []string, country string, page, pageSize int, contributorsOnly bool, contributorVersion uint64) string {
 	h := fnv.New64a()
 	_, _ = io.WriteString(h, dataETag)
 	_, _ = io.WriteString(h, "|"+search+"|"+strings.Join(tags, ",")+"|"+country+"|")
-	_, _ = fmt.Fprintf(h, "%d|%d", page, pageSize)
+	_, _ = fmt.Fprintf(h, "%d|%d|%t|%d", page, pageSize, contributorsOnly, contributorVersion)
 	return `"` + strconv.FormatUint(h.Sum64(), 16) + `"`
 }
 

@@ -7,6 +7,7 @@ import {
   faChevronRight,
   faCircleExclamation,
   faFilter,
+  faSatelliteDish,
   faSearch,
   faTag,
   faXmark
@@ -73,6 +74,7 @@ const selectedCity = computed({
   set: v => selectedCityRaw.value = v.toUpperCase()
 })
 const selectedTags = ref<string[]>([]);
+const contributorsOnly = ref(false);
 
 // Guards against out-of-order responses: only the newest request may commit
 let controller: AbortController | null = null;
@@ -93,6 +95,7 @@ const fetchList = async () => {
     if (selectedTags.value.length) params.set('tags', selectedTags.value.join(','));
     if (selectedCountry.value) params.set('country', selectedCountry.value);
     if (selectedCity.value) params.set('city', selectedCity.value);
+    if (contributorsOnly.value) params.set('contributors', '1');
 
     const response = await fetch(`api/directory/list?${params.toString()}`, {
       signal: controller.signal
@@ -164,11 +167,18 @@ const toggleTag = (tag: string) => {
   fetchList();
 }
 
+const toggleContributorsOnly = () => {
+  contributorsOnly.value = !contributorsOnly.value;
+  page.value = 1;
+  fetchList();
+}
+
 const clearAllFilters = () => {
   searchQuery.value = '';
   selectedTags.value = [];
   selectedCountry.value = '';
   selectedCity.value = '';
+  contributorsOnly.value = false;
   page.value = 1;
   fetchList();
 }
@@ -303,6 +313,15 @@ fetchCountries();
             {{ tag }}
           </button>
 
+          <button
+              @click="toggleContributorsOnly"
+              class="btn btn-sm rounded-pill px-3 transition-all"
+              :class="contributorsOnly ? 'btn-success' : 'btn-outline-success'"
+              title="Only show networks with active latency measurement agents"
+          >
+            <FontAwesomeIcon :icon="faSatelliteDish" class="me-1"/>Latency Contributors
+          </button>
+
           <!-- Country & City filters -->
           <div class="ms-auto d-flex align-items-center gap-2" v-if="availableCountries.length">
             <span class="small text-muted d-none d-md-inline">Country</span>
@@ -369,9 +388,17 @@ fetchCountries();
           City: {{ selectedCity }}
         </span>
 
+        <!-- Active contributor pill -->
+        <span
+            v-if="contributorsOnly"
+            class="badge bg-success-subtle text-success border border-success d-inline-flex align-items-center gap-1"
+        >
+          <FontAwesomeIcon :icon="faSatelliteDish"/> Contributors only
+        </span>
+
         <!-- Clear button -->
         <span
-            v-if="searchQuery || selectedTags.length || selectedCountry || selectedCity"
+            v-if="searchQuery || selectedTags.length || selectedCountry || selectedCity || contributorsOnly"
             class="text-danger small fw-semibold ms-2"
             @click="clearAllFilters"
             role="button"

@@ -57,7 +57,7 @@ func main() {
 	mux.HandleFunc("GET /api/directory/list", nlc.GetListHandler)
 	mux.HandleFunc("GET /api/directory/countries", nlc.GetCountriesHandler)
 	mux.HandleFunc("GET /api/directory/map_data", nlc.GetMapDataHandler)
-	mux.HandleFunc("GET /api/directory/network/{asn}", directory.GetASNHandler)
+	mux.HandleFunc("GET /api/directory/network/{asn}", nlc.GetASNHandler)
 	mux.HandleFunc("GET /api/directory/network/{asn}/servers", directory.GetServersHandler)
 	mux.HandleFunc("GET /api/directory/download_script", nlc.DownloadLocalFinderScript)
 
@@ -71,6 +71,7 @@ func main() {
 	if err != nil {
 		log.Fatalln("Failed to initialize measurement store:", err)
 	}
+	nlc.SetMeasurementProvider(store)
 	go store.RunAgentHealthChecks()
 
 	mux.HandleFunc("GET /api/agents/statistics", store.AgentStatisticsHandler)

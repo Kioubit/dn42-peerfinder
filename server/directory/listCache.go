@@ -47,6 +47,11 @@ type NetworkLocation struct {
 	City    string `json:"city"`
 }
 
+// MeasurementContributorProvider exposes active measurement agent counts per ASN.
+type MeasurementContributorProvider interface {
+	ActiveMeasurementASNs() (map[string]int, uint64)
+}
+
 // ListCache is a single, shared, read-mostly snapshot of the network *index*.
 type ListCache struct {
 	mu           sync.RWMutex
@@ -55,8 +60,16 @@ type ListCache struct {
 	etag         string
 	builtAt      time.Time
 
+	measurement MeasurementContributorProvider
+
 	mapDataJSON []byte
 	building    sync.Mutex
+}
+
+// SetMeasurementProvider wires the measurement contributor source into the list
+// handlers. It must be called before the HTTP server starts serving requests.
+func (c *ListCache) SetMeasurementProvider(p MeasurementContributorProvider) {
+	c.measurement = p
 }
 
 func (c *ListCache) GetEtag() string {

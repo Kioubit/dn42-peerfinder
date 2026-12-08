@@ -43,6 +43,10 @@ const agentMaxDownDuration = 60 * 24 * time.Hour
 // agent connection to avoid denial of service.
 const maxAgentResponseBytes = 5 * 1024
 
+// contributorSnapshotTTL controls how often the active-contributor snapshot used by
+// the directory list is refreshed. It is independent of the directory list cache.
+const contributorSnapshotTTL = 4 * time.Hour
+
 // --------------------------------------------------------------------------------------
 
 // pingResult holds the measurement reported by a single agent.
@@ -84,7 +88,16 @@ type MeasurementStore struct {
 	db                     *sql.DB
 	activeMeasurementCount atomic.Int32
 
+	contributorRefresh sync.Mutex
+	contributors       atomic.Pointer[contributorSnapshot]
+
 	statistics agentStatistics
+}
+
+type contributorSnapshot struct {
+	counts  map[string]int
+	version uint64
+	builtAt time.Time
 }
 
 type agentStatistics struct {
