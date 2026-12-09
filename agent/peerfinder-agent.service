@@ -6,7 +6,6 @@ After=network.target
 [Service]
 Type=simple
 ExecStart=python3 /usr/local/bin/peerfinder-agent.py
-Environment="PYTHONUNBUFFERED=1"
 Restart=always
 RestartSec=300s
 
