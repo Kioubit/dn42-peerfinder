@@ -6,19 +6,22 @@ After=network.target
 [Service]
 Type=simple
 ExecStart=python3 /usr/local/bin/peerfinder-agent.py
+Environment="PYTHONUNBUFFERED=1"
 Restart=always
 RestartSec=300s
 
 # Set the secret key here or via a systemd service override
 #Environment="SECRET_KEY="
 #Environment="SECRET_KEY_FILE=/path/to/secret.key"
-# Or use systemd credentials
+
+# You can also use systemd credentials
 #LoadCredentialEncrypted=SECRET_KEY_FILE:/etc/credstore.encrypted/secret_key_file.cred
 #Environment="SECRET_KEY_FILE=%d/SECRET_KEY_FILE"
 
 # Hardening
 DynamicUser=yes
 ProtectSystem=strict
+PrivateDevices=yes
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_INET AF_INET6
 AmbientCapabilities=CAP_NET_RAW

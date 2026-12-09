@@ -4,19 +4,28 @@ set -eu
 # -- DN42 Peer Finder Agent – Installer --------------------------
 AGENT_URL="https://peerfinder.dn42.dev/agent/peerfinder-agent.py"
 SERVICE_URL="https://peerfinder.dn42.dev/agent/peerfinder-agent.service"
+
 AGENT_PATH="/usr/local/bin/peerfinder-agent.py"
 UNIT_PATH="/etc/systemd/system/peerfinder-agent.service"
 OVERRIDE_DIR="/etc/systemd/system/peerfinder-agent.service.d"
 KEY_PATH="/etc/peerfinder/secret.key"
 
+# -- Check environment --------------------------------------------
 if [ "$(id -u)" -ne 0 ]; then
   echo "Run as root (use sudo)."
   exit 1
 fi
 
-# -- Parse --secret argument -------------------------------------
-SECRET_KEY=""
+if [ -d /run/systemd/system ]; then
+   echo "systemd is not the running init system — aborting"
+   exit 1
+fi
 
+# -- Global variables --------------------------------------------
+SECRET_KEY=""
+HAVE_KEY=0
+
+# -- Parse --secret argument -------------------------------------
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --secret=*)
@@ -33,11 +42,11 @@ done
 # -- Use existing key if present and no --secret was given -------
 if [ -z "$SECRET_KEY" ] && [ -f "$KEY_PATH" ]; then
   echo "==> Found existing secret key at $KEY_PATH"
-  SECRET_KEY="already-stored"
+  HAVE_KEY=1
 fi
 
 # -- Ask for secret key if still not available --------------------
-if [ -z "$SECRET_KEY" ]; then
+if [ "$HAVE_KEY" -eq 0 ] && [ -z "$SECRET_KEY" ]; then
   printf "Enter your Peer Finder secret key: "
   read -r SECRET_KEY </dev/tty
   if [ -z "$SECRET_KEY" ]; then
@@ -48,15 +57,13 @@ fi
 
 # -- Ensure python3 is available (stdlib required) ---------------
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "==> python3 not found — installing python3-minimal…"
+  echo "==> python3 not found — installing…"
   if command -v apt-get >/dev/null 2>&1; then
     apt-get update && apt-get install -y python3-minimal
   elif command -v dnf >/dev/null 2>&1; then
     dnf install -y python3
   elif command -v yum >/dev/null 2>&1; then
     yum install -y python3
-  elif command -v apk >/dev/null 2>&1; then
-    apk add python3
   elif command -v pacman >/dev/null 2>&1; then
     pacman -S --noconfirm python3
   elif command -v zypper >/dev/null 2>&1; then
@@ -78,7 +85,9 @@ curl -fsSL "$SERVICE_URL" -o "$UNIT_PATH"
 # -- Store secret key (readable by root only) --------------------
 echo "==> Storing secret key…"
 mkdir -p /etc/peerfinder
-printf '%s' "$SECRET_KEY" > "$KEY_PATH"
+if [ "$HAVE_KEY" -eq 0 ]; then
+  printf '%s' "$SECRET_KEY" > "$KEY_PATH"
+fi
 chmod 600 "$KEY_PATH"
 
 # -- Drop-in override: unencrypted systemd credential ------------
@@ -93,6 +102,7 @@ OVERRIDE
 # -- Enable & start ----------------------------------------------
 echo "==> Enabling and starting service…"
 systemctl daemon-reload
-systemctl enable --now peerfinder-agent
+systemctl enable peerfinder-agent
+systemctl restart peerfinder-agent
 
 echo "✓ Done. Check status with: systemctl status peerfinder-agent"
