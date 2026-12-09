@@ -93,7 +93,7 @@ chmod 600 "$KEY_PATH"
 # -- Drop-in override: unencrypted systemd credential ------------
 echo "==> Writing systemd drop-in override…"
 mkdir -p "$OVERRIDE_DIR"
-cat > "$OVERRIDE_DIR/override.conf" <<'OVERRIDE'
+cat > "$OVERRIDE_DIR/credentials.conf" <<'OVERRIDE'
 [Service]
 LoadCredential=SECRET_KEY_FILE:/etc/peerfinder/secret.key
 Environment="SECRET_KEY_FILE=%d/SECRET_KEY_FILE"
