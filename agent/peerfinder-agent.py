@@ -220,29 +220,32 @@ def handle_connection(conn, addr):
     try:
         deadline = time.monotonic() + AUTH_DEADLINE
 
-        header_bytes = recv_exact(conn, HEADER.size, deadline)
-        sig, ts_buf, nonce_buf, body_len = HEADER.unpack(header_bytes)
+        try:
+            header_bytes = recv_exact(conn, HEADER.size, deadline)
+            sig, ts_buf, nonce_buf, body_len = HEADER.unpack(header_bytes)
 
-        if body_len > MAX_BODY_SIZE: return
+            if body_len > MAX_BODY_SIZE: return
 
-        body = recv_exact(conn, body_len, deadline)
+            body = recv_exact(conn, body_len, deadline)
 
-        expected_sig = sign(ts_buf, nonce_buf, body)
-        if not hmac.compare_digest(expected_sig, sig):
-            # Transition period
-            if not hmac.compare_digest(sign(ts_buf, nonce_buf, body, legacy=True), sig):
+            expected_sig = sign(ts_buf, nonce_buf, body)
+            if not hmac.compare_digest(expected_sig, sig):
+                # Transition period
+                if not hmac.compare_digest(sign(ts_buf, nonce_buf, body, legacy=True), sig):
+                    return
+                else:
+                    logger.debug("accepted legacy mac")
+
+            req_ts = int.from_bytes(ts_buf, "big")
+            if abs(time.time() - req_ts) > MAX_TIMESTAMP_SKEW:
+                logger.warning("rejected stale request from %s" % (addr,))
                 return
-            else:
-                logger.debug("accepted legacy mac")
 
-        req_ts = int.from_bytes(ts_buf, "big")
-        if abs(time.time() - req_ts) > MAX_TIMESTAMP_SKEW:
-            logger.warning("rejected stale request from %s" % (addr,))
-            return
-
-        if not nonce_cache.check_and_add(nonce_buf, req_ts, time.time()):
-            logger.warning("rejected replayed nonce from %s" % (addr,))
-            return
+            if not nonce_cache.check_and_add(nonce_buf, req_ts, time.time()):
+                logger.warning("rejected replayed nonce from %s" % (addr,))
+                return
+        except (ConnectionError, TimeoutError, EOFError, struct.error):
+            return # Above errors not relevant before authentication
 
         conn.settimeout(CONN_TIMEOUT)
 
@@ -269,8 +272,6 @@ def handle_connection(conn, addr):
         header = HEADER.pack(resp_sig, ts_buf, nonce_buf, len(resp_payload))
         conn.sendall(header + resp_payload)
 
-    except (socket.timeout, EOFError, struct.error):
-        pass
     except Exception as e:
         logger.error("handler error: %s" % e)
     finally:
